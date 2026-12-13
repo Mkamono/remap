@@ -77,7 +77,7 @@ final class Input {
             return
         }
         if tap != nil { reset() }
-        let mask = [CGEventType.keyDown, .keyUp, .flagsChanged].reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
+        let mask = [CGEventType.keyDown, .keyUp, .flagsChanged, .scrollWheel].reduce(CGEventMask(0)) { $0 | 1 << $1.rawValue }
         tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                 eventsOfInterest: mask, callback: { _, type, event, context in
             let input = Unmanaged<Input>.fromOpaque(context!).takeUnretainedValue()
@@ -98,6 +98,10 @@ final class Input {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             reset()
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            return true
+        }
+        if type == .scrollWheel {
+            if enabled && engine.config.tuning.reverseWheel { reverseMouseWheel(event) }
             return true
         }
         let code = event.getIntegerValueField(.keyboardEventKeycode)

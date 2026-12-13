@@ -50,6 +50,7 @@ typealias JSON = [String: Any]
 
 // 各フィールドを独立に読む。型違いがあっても他の指定は有効。
 struct MouseTuning: Encodable, Equatable {
+    let reverseWheel: Bool
     let baseSpeed, scrollSpeed, tickHz: Double
     let slowMinMultiplier, slowMaxMultiplier, slowRampSeconds, fastMultiplier: Double
 
@@ -58,6 +59,7 @@ struct MouseTuning: Encodable, Equatable {
             guard let value = values[key] as? Double, value.isFinite else { return nil }
             return value
         }
+        reverseWheel = values["reverseWheel"] as? Bool ?? false
         baseSpeed = number("baseSpeed") ?? 1536
         scrollSpeed = number("scrollSpeed") ?? 32
         // DispatchSourceTimer の間隔が 1ns 以上で Int に収まること。

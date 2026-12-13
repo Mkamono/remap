@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 func config(_ json: String) -> Config { Config.load(from: Data(json.utf8)) }
@@ -110,4 +111,44 @@ precondition(engine.configure(custom) == [.left] && !engine.moving)
 precondition(press(38, false) == .consume && press(14, false) == .consume)
 precondition(press(12) == .pass)
 precondition(config(#"{"mouse":{"tickHz":1e-99}}"#).tuning.tickHz == 60)
-print("Config, keyboard, mouse and display tests passed")
+
+// 実際のイベントタップも入力権限も不要。合成したイベントは外部に送らない。
+precondition(!defaults.tuning.reverseWheel)
+precondition(config(#"{"mouse":{"reverseWheel":true}}"#).tuning.reverseWheel)
+func wheel() -> CGEvent {
+    let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2,
+                        wheel1: 3, wheel2: -2, wheel3: 0)!
+    event.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
+    event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 3.25)
+    event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: 47)
+    event.flags = [.maskShift]
+    return event
+}
+func deltas(_ e: CGEvent) -> [Double] {
+    [Double(e.getIntegerValueField(.scrollWheelEventDeltaAxis1)),
+     Double(e.getIntegerValueField(.scrollWheelEventDeltaAxis2)),
+     e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1),
+     e.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2),
+     Double(e.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)),
+     Double(e.getIntegerValueField(.scrollWheelEventPointDeltaAxis2))]
+}
+let mouse = wheel()
+let before = deltas(mouse)
+reverseMouseWheel(mouse)
+precondition(deltas(mouse) == before.map { -$0 } && mouse.flags == .maskShift)
+reverseMouseWheel(mouse)
+precondition(deltas(mouse) == before)
+for field: CGEventField in [.scrollWheelEventIsContinuous, .scrollWheelEventScrollPhase,
+                            .scrollWheelEventMomentumPhase, .eventSourceUnixProcessID] {
+    let event = wheel()
+    event.setIntegerValueField(field, value: 1)
+    let values = deltas(event)
+    reverseMouseWheel(event)
+    precondition(deltas(event) == values)
+}
+let pixel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
+                    wheel1: 32, wheel2: -32, wheel3: 0)!
+let original = deltas(pixel)
+reverseMouseWheel(pixel)
+precondition(deltas(pixel) == original)
+print("Config, keyboard, mouse, display and wheel tests passed")
