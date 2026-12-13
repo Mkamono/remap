@@ -18,6 +18,9 @@ jobs:
         id: version
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
+      - name: Run regression tests
+        run: bash scripts/test.sh
+
       - name: Build remap.app
         env:
           VERSION: ${{ steps.version.outputs.version }}

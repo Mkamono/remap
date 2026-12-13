@@ -2,7 +2,7 @@
 
 macOS 用の自前キーリマッパー。[Karabiner-Elements](https://karabiner-elements.pqrs.org/) の設定を、依存ライブラリなしの軽量な常駐アプリで再現します。
 
-- **Swift 単一ファイル + `CGEventTap`** によるネイティブ実装
+- **Swift + `CGEventTap`** によるネイティブ実装
 - カーネル拡張・ドライバ不要。**アクセシビリティ権限のみ**で動作
 - メニューバー常駐（Dock アイコンなし）
 - 設定ファイルを保存すると即時反映
@@ -59,7 +59,8 @@ macOS 用の自前キーリマッパー。[Karabiner-Elements](https://karabiner
 ## ローカルビルド
 
 ```sh
-./scripts/build-app.sh
+bash scripts/test.sh
+bash scripts/build-app.sh
 open dist/remap.app
 ```
 
@@ -89,53 +90,18 @@ SIGN_IDENTITY=my-signing bash scripts/build-app.sh
 
 ファイルが無ければ初回起動時にデフォルトを生成します。保存すると再起動なしで反映されます。
 
+`mouse` は数値ごと、`mouseMode` は動作ごとに省略できます。`remap.bindings` に有効な組が1つ以上あれば表全体を置換します。たとえば次の設定では Ctrl+H と Ctrl+[ だけが有効です。
+
 ```json
-{
-  "mouse": {
-    "baseSpeed": 1536,
-    "scrollSpeed": 32,
-    "tickHz": 60,
-    "slowMinMultiplier": 0.04,
-    "slowMaxMultiplier": 1.0,
-    "slowRampSeconds": 1.5,
-    "fastMultiplier": 2.0
-  },
-  "mouseMode": {
-    "modeKey": "right_shift",
-    "moveUp": "e",
-    "moveDown": "d",
-    "moveLeft": "s",
-    "moveRight": "f",
-    "scroll": "semicolon",
-    "fast": "n",
-    "slow": "m",
-    "leftClick": "j",
-    "middleClick": "k",
-    "rightClick": "l"
-  },
-  "remap": {
-    "modifier": "control",
-    "bindings": {
-      "e": "up",
-      "d": "down",
-      "s": "left",
-      "f": "right",
-      "left_bracket": "escape",
-      "h": "delete"
-    }
-  },
-  "capsLock": {
-    "remapToControl": true
-  }
-}
+{"remap":{"bindings":{"h":"delete","left_bracket":"escape"}}}
 ```
 
-キーは名前で指定します（`a`〜`z` / `0`〜`9` / 記号 / `up`・`down`・`escape`・`delete`・`tab`・`space` / `right_shift`・`right_command` など）。
+不正な JSON では既定値に戻ります。未知のマウスキー名はその動作を無効にします。全動作が無効なら既定の割り当てに戻ります。キー名は [Config.swift](src/Config.swift) を参照してください。
 
-## 仕組み
+## 実行時の動作
 
-- **Caps Lock** は `CGEventTap` ではなく `hidutil` で Left Control にリマップします。
-- その他のキー入力は `CGEventTap`（`cgSessionEventTap`）で処理します。
-- カーソルの連続移動はタイマーで座標を更新します。
-- 文字ではなく仮想 keyCode で判定するため、キーボード配列に依存しません。
-- `LSUIElement=true` / `.accessory` の通常の AppKit アプリとして常駐します。LaunchAgent の生成・管理はアプリ自身では行いません。
+- Caps Lock は IOKit の UserKeyMapping でキーボードごとに適用し、設定での解除時と正常終了時に以前の割り当てに戻します。従来どおりメニューの OFF はイベント変換だけを停止します。
+- キー変換は押した時の割り当てを離すまで使います。設定変更時に移動とドラッグは停止するので、操作を再開するには方向キーやボタンを押し直します。
+- 起動と更新は mise 側で管理します。署名変更時は LaunchAgent を bootout してからパッケージを交換し、bootstrap します。権限表示がオンでも動かない場合は古い登録を削除し、/Applications/remap.app を再登録してください。
+
+設計と検証方法は [PLAN.md](PLAN.md) を参照してください。

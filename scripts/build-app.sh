@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP_NAME="remap"
-DIST_DIR="dist"
+DIST_DIR="${1:-dist}"
 APP_BUNDLE="$DIST_DIR/$APP_NAME.app"
 MACOS_DIR="$APP_BUNDLE/Contents/MacOS"
 
@@ -16,7 +16,7 @@ echo "==> Compiling arm64 macOS binary"
 xcrun swiftc \
   -O \
   -target arm64-apple-macos13.0 \
-  src/main.swift \
+  src/*.swift \
   -o "$MACOS_DIR/$APP_NAME"
 
 cp Info.plist "$APP_BUNDLE/Contents/Info.plist"

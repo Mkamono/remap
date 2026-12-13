@@ -1,0 +1,113 @@
+import Foundation
+
+func config(_ json: String) -> Config { Config.load(from: Data(json.utf8)) }
+
+let defaults = Config()
+let arrows: [Int64: Int64] = [14: 126, 2: 125, 1: 123, 3: 124, 33: 53, 4: 51]
+for c in [defaults, config(Config.defaultFileContents), config("{}"), config("{"),
+          config(#"{"remap":{"bindings":{"no":"up"}},"mouse":{"tickHz":0,"slowRampSeconds":-1}}"#)] {
+    precondition(c.remapTable == arrows && c.modeKeyCode == 60 && c.capsToControl)
+    precondition(c.mouseBindings.count == 10 && c.tuning.tickHz == 60)
+    precondition(c.tuning.baseSpeed == 1536 && c.tuning.scrollSpeed == 32)
+    precondition(c.tuning.fastMultiplier == 2 && c.tuning.slowMinMultiplier == 0.04)
+    precondition(c.tuning.slowRampSeconds == 1.5 && c.tuning.slowMaxMultiplier == 1)
+}
+let custom = config(#"""
+{
+  "mouse":{"baseSpeed":42,"tickHz":"oops"},
+  "mouseMode":{"modeKey":"Right_Command","moveUp":"Q","fast":"invalid","slow":42},
+  "remap":{"modifier":"OPTION","bindings":{"A":"esc","z":"backspace","s":false}},
+  "capsLock":{"remapToControl":false}
+}
+"""#)
+precondition(custom.tuning.baseSpeed == 42 && custom.tuning.tickHz == 60)
+precondition(custom.mouseBindings[12] != nil && custom.mouseBindings[14] == nil)
+precondition(custom.mouseBindings[45] == nil && custom.mouseBindings[46] != nil)
+precondition(custom.modeKeyCode == 54 && !custom.capsToControl)
+precondition(custom.remapTable == [0:53, 6:51])
+precondition(custom.remapModifier == .option)
+precondition(config(Config.defaultFileContents) == defaults)
+precondition(config(#"{"mouseMode":{"moveLeft":"e","moveUp":"s"}}"#).mouseBindings[14] == .moveLeft)
+precondition(config(#"{"mouseMode":{"moveLeft":"e","moveUp":"s"}}"#).mouseBindings[1] == .moveUp)
+
+var engine = Engine()
+@discardableResult
+func press(_ code: Int64, _ down: Bool = true, trigger: Bool = false,
+           time: Double = 0, repeating: Bool = false) -> Engine.Output {
+    engine.key(code, down: down, trigger: trigger, now: time, repeating: repeating)
+}
+for (k, v) in arrows {
+    precondition(press(k, trigger: true) == .replace(v, .control))
+    precondition(press(k, repeating: true) == .replace(v, .control))
+    precondition(press(k, false) == .replace(v, .control))
+    precondition(press(k, false) == .pass)
+}
+precondition(press(14) == .pass)
+precondition(press(14, trigger: true) == .replace(126, .control))
+precondition(engine.mode(true).isEmpty)
+precondition(engine.configure(custom).isEmpty)
+precondition(press(14, false) == .replace(126, .control))
+precondition(press(0, trigger: true) == .replace(53, .option))
+precondition(engine.releaseKeys().map { $0.0 } == [53])
+precondition(engine.releaseKeys().isEmpty)
+precondition(press(0, repeating: true) == .consume)
+precondition(press(0, false) == .consume)
+precondition(engine.configure(defaults).isEmpty)
+_ = engine.mode(true)
+precondition(press(14, trigger: true) == .consume)
+press(3)
+precondition(engine.tick(now: 0) == .move(25.6, -25.6, nil))
+press(45)
+precondition(engine.tick(now: 0) == .move(51.2, -51.2, nil))
+press(41)
+precondition(engine.tick(now: 0) == .scroll(64, -64))
+press(46, time: 2)
+precondition(engine.tick(now: 2) == .scroll(1, -1))
+press(46, time: 2.5, repeating: true)
+precondition(engine.tick(now: 2.75) == .scroll(17, -17))
+precondition(engine.tick(now: 4) == .scroll(32, -32))
+press(3, false)
+press(14, false)
+precondition(!engine.moving && engine.tick(now: 4) == nil)
+press(1, time: 5)
+precondition(engine.tick(now: 5) == .scroll(0, 1))
+press(3)
+press(2)
+precondition(engine.tick(now: 9) == .scroll(-32, 0))
+precondition(engine.mode(false).isEmpty && !engine.moving)
+precondition(press(2, repeating: true) == .consume)
+precondition(press(2, false) == .consume)
+for (k, b) in [(Int64(38),Button.left),(40,.middle),(37,.right)] {
+    _ = engine.mode(true)
+    precondition(press(k) == .button(b, true))
+    precondition(press(k, repeating: true) == .consume)
+    press(3)
+    precondition(engine.tick(now: 0) == .move(25.6, 0, b))
+    precondition(engine.mode(false) == [b])
+    precondition(press(k, false) == .consume && !engine.moving)
+    _ = engine.mode(true)
+    precondition(press(k) == .button(b, true))
+    precondition(press(k, false) == .button(b, false))
+}
+let first = Click(previous: nil, time: 1, position: .zero, interval: 0.5)
+precondition(Click(previous: first, time: 1.5, position: CGPoint(x: 3, y: 3), interval: 0.5).count == 2)
+precondition(Click(previous: first, time: 1.1, position: CGPoint(x: 4, y: 0), interval: 0.5).count == 1)
+precondition(Click(previous: first, time: 1.6, position: .zero, interval: 0.5).count == 1)
+
+let screens = [CGRect(x: 0, y: 0, width: 100, height: 100), CGRect(x: -100, y: 50, width: 100, height: 100)]
+func edge(_ x: Double, _ y: Double) -> CGPoint {
+    constrained(CGPoint(x: x, y: y), from: CGPoint(x: 5, y: 40), screens: screens)
+}
+precondition(edge(-5, 50) == CGPoint(x: -5, y: 50))
+precondition(edge(-5, 49) == CGPoint(x: 0, y: 49))
+precondition(edge(100, -10) == CGPoint(x: 99, y: 0))
+
+_ = engine.mode(true)
+press(14)
+press(38)
+precondition(engine.configure(defaults).isEmpty && engine.moving)
+precondition(engine.configure(custom) == [.left] && !engine.moving)
+precondition(press(38, false) == .consume && press(14, false) == .consume)
+precondition(press(12) == .pass)
+precondition(config(#"{"mouse":{"tickHz":1e-99}}"#).tuning.tickHz == 60)
+print("Config, keyboard, mouse and display tests passed")
