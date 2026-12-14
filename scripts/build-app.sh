@@ -4,10 +4,11 @@ cd "$(dirname "$0")/.."
 
 app="dist/remap.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
 xcrun swiftc -O -target arm64-apple-macos13.0 src/*.swift -o "$app/Contents/MacOS/remap"
 cp Info.plist "$app/Contents/"
+cp Resources/AppIcon.icns "$app/Contents/Resources/"
 
 if [[ -n "${VERSION:-}" ]]; then
   plutil -replace CFBundleShortVersionString -string "$VERSION" "$app/Contents/Info.plist"

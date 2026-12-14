@@ -8,6 +8,8 @@
     <string>com.local.remap</string>
     <key>CFBundleName</key>
     <string>remap</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
