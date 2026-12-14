@@ -47,9 +47,7 @@ macOS のナチュラルスクロールをオンにしたまま、設定の `mou
 
 ## 配布モデル
 
-新しい推奨構成では、remap 自身は「起動されたら常駐してリマップを提供する」ことだけを担当し、インストール先やログイン時自動起動はマシン設定側（例: mise の bootstrap）で管理します。
-
-既存の `build.sh` / `install.sh` / `uninstall.sh` は移行互換のため当面残します。従来どおり repo clone から使う場合は引き続き利用できますが、新規セットアップでは GitHub Releases + mise を推奨します。
+インストールとログイン時の自動起動は [mise.example.toml](mise.example.toml) を使ってマシン側で管理します。
 
 `vX.Y.Z` tag を push すると GitHub Actions が以下を行います。
 
@@ -66,19 +64,10 @@ macOS のナチュラルスクロールをオンにしたまま、設定の `mou
 
 ```sh
 bash scripts/test.sh
-bash scripts/build-app.sh
-open dist/remap.app
+./scripts/build-app.sh
 ```
 
-成果物は `dist/remap.app` に生成されます。
-
-ローカルの Keychain に code-signing identity `remap-signing` が存在する場合はそれを使って署名し、存在しなければ ad-hoc 署名へフォールバックします。別名を使う場合は `SIGN_IDENTITY` を指定できます。
-
-```sh
-SIGN_IDENTITY=my-signing bash scripts/build-app.sh
-```
-
-安定したローカル署名 identity を使うと、同じ Mac 上での再ビルド時に Accessibility 権限を維持しやすくなります。
+ローカルビルドも配布版と同じ ad-hoc 署名です。固定の証明書を使う場合は、起動前にマシン側で署名してください。
 
 ## Accessibility 権限
 
@@ -108,6 +97,6 @@ SIGN_IDENTITY=my-signing bash scripts/build-app.sh
 
 - Caps Lock は IOKit の UserKeyMapping でキーボードごとに適用し、設定での解除時と正常終了時に以前の割り当てに戻します。従来どおりメニューの OFF はイベント変換だけを停止します。
 - キー変換は押した時の割り当てを離すまで使います。設定変更時に移動とドラッグは停止するので、操作を再開するには方向キーやボタンを押し直します。
-- 起動と更新は mise 側で管理します。署名変更時は LaunchAgent を bootout してからパッケージを交換し、bootstrap します。権限表示がオンでも動かない場合は古い登録を削除し、/Applications/remap.app を再登録してください。
+- 起動と更新は mise 側で管理します。権限表示がオンでも動かない場合は古い登録を削除し、/Applications/remap.app を再登録してください。
 
 設計と検証方法は [PLAN.md](PLAN.md) を参照してください。
