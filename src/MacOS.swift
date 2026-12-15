@@ -174,7 +174,6 @@ final class Input {
 
 // キーボードごとに Caps の割り当てだけを差し替え、他のマッピングは維持する。
 final class CapsLock {
-    private let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
     private let property = "UserKeyMapping" as CFString
     private let src = "HIDKeyboardModifierMappingSrc"
     private let dst = "HIDKeyboardModifierMappingDst"
@@ -184,6 +183,8 @@ final class CapsLock {
     func apply(_ enabled: Bool) {
         if !enabled && originals.isEmpty { return }
         let mapping = [src: caps, dst: 0x7000000E0]
+        // 同じクライアントでは再接続前のサービスが残るため、列挙ごとに作り直す。
+        let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
         let devices = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] ?? []
         for device in devices where IOHIDServiceClientConformsTo(device, 1, 6) != 0 {
             guard let id = IOHIDServiceClientGetRegistryID(device) as? UInt64 else { continue }
