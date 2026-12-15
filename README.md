@@ -49,13 +49,6 @@ macOS のナチュラルスクロールをオンにしたまま、設定の `mou
 
 インストールとログイン時の自動起動は [mise.example.toml](mise.example.toml) を使ってマシン側で管理します。
 
-`vX.Y.Z` tag を push すると GitHub Actions が以下を行います。
-
-1. arm64 向け `remap.app` をビルド
-2. ad-hoc code signing
-3. `remap-<version>-arm64.zip` と SHA-256 を GitHub Release に公開
-4. その Release を参照する `mise.example.toml` を main に更新
-
 `mise.example.toml` には、`/Applications/remap.app` へのインストールと、任意の LaunchAgent 設定が含まれます。
 
 > GitHub Releases のビルドは Developer ID 署名・notarization を行いません。初回起動時の Gatekeeper 操作や Accessibility 許可は手動で必要です。また ad-hoc 署名のため、アプリ更新後に Accessibility の再許可が必要になる場合があります。
@@ -100,3 +93,24 @@ bash scripts/test.sh
 - 起動と更新は mise 側で管理します。権限表示がオンでも動かない場合は古い登録を削除し、/Applications/remap.app を再登録してください。
 
 設計と検証方法は [PLAN.md](PLAN.md) を参照してください。
+
+## リリース
+
+Apple Silicon の Mac で GitHub CLI にログインし、main に変更を push して CI を確認します。公開には `mise.example.toml` より新しいバージョンを指定します。
+
+```sh
+scripts/release.sh --dry-run
+scripts/release.sh --publish X.Y.Z  # 実際のバージョンに置き換える
+```
+
+コミット済みの HEAD を一時ディレクトリでテスト、ビルドし、ZIP を展開して署名、arm64、バージョンを検証します。未追跡ファイルは含みません。公開時はリモートの main と一致し、追跡ファイルに変更がない状態で実行します。スクリプトがタグと GitHub Release を作成し、再取得した ZIP の SHA-256 を照合して `mise.example.toml` を main に反映します。
+
+Mac が使えない場合は、最新の main から次の手順で GitHub ホストのランナーを使います。タグの push だけでは公開されません。
+
+```sh
+tag=vX.Y.Z
+git push origin "HEAD:refs/tags/$tag"
+gh workflow run release.yml --ref "$tag"
+```
+
+同じ版を両方から公開しないでください。失敗した場合はタグ、Release、配布ファイル、`mise.example.toml` の順に確認し、完了した処理を繰り返さずに残りを復旧します。
