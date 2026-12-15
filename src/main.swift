@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleEnabled(_ sender: NSMenuItem) {
         input.setEnabled(!input.enabled)
+        caps.apply(input.capsEnabled)
         updateTitle(sender)
     }
 

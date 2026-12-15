@@ -31,7 +31,7 @@ final class Input {
     private var now: Double { ProcessInfo.processInfo.systemUptime }
     private var position: CGPoint { CGEvent(source: nil)?.location ?? .zero }
     private(set) var enabled = true
-    var capsEnabled: Bool { engine.config.capsToControl }
+    var capsEnabled: Bool { enabled && engine.config.capsToControl }
 
     func updateScreens() {
         screens = NSScreen.screens.compactMap {

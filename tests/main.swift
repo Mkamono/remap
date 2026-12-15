@@ -31,6 +31,20 @@ precondition(config(Config.defaultFileContents) == defaults)
 precondition(config(#"{"mouseMode":{"moveLeft":"e","moveUp":"s"}}"#).mouseBindings[14] == .moveLeft)
 precondition(config(#"{"mouseMode":{"moveLeft":"e","moveUp":"s"}}"#).mouseBindings[1] == .moveUp)
 
+// メニューと設定の両方が有効な場合だけ、定期更新・再接続時にも Caps Lock を変換する。
+let input = Input()
+precondition(input.capsEnabled)
+input.setEnabled(false)
+precondition(!input.capsEnabled)
+input.configure(defaults)
+precondition(!input.capsEnabled)
+input.setEnabled(true)
+precondition(input.capsEnabled)
+input.configure(custom)
+input.setEnabled(false)
+input.setEnabled(true)
+precondition(!input.capsEnabled)
+
 var engine = Engine()
 @discardableResult
 func press(_ code: Int64, _ down: Bool = true, trigger: Bool = false,
