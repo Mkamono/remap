@@ -2,6 +2,8 @@
 
 macOS 用の自前キーリマッパー。[Karabiner-Elements](https://karabiner-elements.pqrs.org/) の設定を、依存ライブラリなしの軽量な常駐アプリで再現します。
 
+<img src="docs/preview.png" width="760" alt="ControlとE・S・D・Fで上・左・下・右の矢印キー、右Shiftと同じ4キーでマウスポインタを移動">
+
 - **Swift + `CGEventTap`** によるネイティブ実装
 - カーネル拡張・ドライバ不要。**アクセシビリティ権限のみ**で動作
 - メニューバー常駐（Dock アイコンなし）
