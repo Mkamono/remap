@@ -123,10 +123,10 @@ struct Config: Equatable {
         capsToControl = (root["capsLock"] as? JSON)?["remapToControl"] as? Bool ?? Self.caps
     }
 
-    static func load(from data: Data) -> Config {
+    static func load(from data: Data) -> Config? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? JSON else {
-            NSLog("[remap] config.json を解析できないため既定値を使用します")
-            return Config()
+            NSLog("[remap] config.json を解析できません")
+            return nil
         }
         return Config(root)
     }

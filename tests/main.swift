@@ -1,11 +1,12 @@
 import CoreGraphics
 import Foundation
 
-func config(_ json: String) -> Config { Config.load(from: Data(json.utf8)) }
+func config(_ json: String) -> Config { Config.load(from: Data(json.utf8))! }
 
+precondition(Config.load(from: Data("{".utf8)) == nil)
 let defaults = Config()
 let arrows: [Int64: Int64] = [14: 126, 2: 125, 1: 123, 3: 124, 33: 53, 4: 51]
-for c in [defaults, config(Config.defaultFileContents), config("{}"), config("{"),
+for c in [defaults, config(Config.defaultFileContents), config("{}"),
           config(#"{"remap":{"bindings":{"no":"up"}},"mouse":{"tickHz":0,"slowRampSeconds":-1}}"#)] {
     precondition(c.remapTable == arrows && c.modeKeyCode == 60 && c.capsToControl)
     precondition(c.mouseBindings.count == 10 && c.tuning.tickHz == 60)

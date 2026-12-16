@@ -6,17 +6,17 @@ final class ConfigFile {
     private var directory, file: DispatchSourceFileSystemObject?
     private var pending = false
 
-    func watch(_ apply: @escaping (Config) -> Void) {
+    func watch(_ apply: @escaping (Config?) -> Void) {
         let folder = url.deletingLastPathComponent()
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            if !FileManager.default.fileExists(atPath: url.path) {
+            if directory == nil && !FileManager.default.fileExists(atPath: url.path) {
                 try Config.defaultFileContents.write(to: url, atomically: true, encoding: .utf8)
             }
             apply(Config.load(from: try Data(contentsOf: url)))
         } catch {
             NSLog("[remap] 設定を読み込めません: \(error)")
-            apply(Config())
+            apply(nil)
         }
 
         func observe(_ target: URL) -> DispatchSourceFileSystemObject? {
@@ -51,16 +51,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var signals = [DispatchSourceSignal]()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let button = item.button
-        button?.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "remap")
-        if button?.image == nil { button?.title = "⌨" }
-        let menu = NSMenu()
-        let toggle = menu.addItem(withTitle: "", action: #selector(toggleEnabled), keyEquivalent: "")
-        toggle.target = self
-        updateTitle(toggle)
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.menu = menu
+        item.button?.target = self
+        item.button?.action = #selector(press)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
         for sig in [SIGINT, SIGTERM] {
             signal(sig, SIG_IGN)
@@ -77,7 +70,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
         file.watch { [weak self] config in
-            self?.input.configure(config)
+            self?.invalidConfig = config == nil
+            if let config { self?.input.configure(config) }
+            self?.updateIcon()
             self?.refresh()
         }
         // 再許可とキーボードの再接続も、再起動せずに反映する。
@@ -98,15 +93,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         caps.apply(false)
     }
 
-    @objc private func toggleEnabled(_ sender: NSMenuItem) {
-        input.setEnabled(!input.enabled)
-        caps.apply(input.capsEnabled)
-        updateTitle(sender)
+    private var invalidConfig = false
+
+    private func updateIcon() {
+        let state = input.enabled ? "オン" : "オフ"
+        let title = "remap " + state + (invalidConfig ? "（設定の読み込みに失敗）" : "")
+        let symbol = invalidConfig ? "exclamationmark.triangle" : "keyboard"
+        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+        item.button?.title = input.enabled ? "" : " OFF"
+        item.button?.toolTip = title + " ・ クリックで切り替え ・ 右クリックでメニュー"
     }
 
-    private func updateTitle(_ sender: NSMenuItem) {
-        sender.state = input.enabled ? .on : .off
-        sender.title = input.enabled ? "ON (クリックで OFF)" : "OFF (クリックで ON)"
+    @objc private func press() {
+        if NSApp.currentEvent?.type == .rightMouseUp, let button = item.button {
+            let menu = NSMenu()
+            menu.addItem(withTitle: input.enabled ? "オフにする" : "オンにする", action: #selector(toggleEnabled), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "remap を終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+            menu.popUp(positioning: nil, at: .zero, in: button)
+        } else { toggleEnabled() }
+    }
+
+    @objc private func toggleEnabled() {
+        input.setEnabled(!input.enabled)
+        caps.apply(input.capsEnabled)
+        updateIcon()
     }
 }
 
