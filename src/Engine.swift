@@ -74,7 +74,8 @@ struct Engine {
             case .suppressed: return .consume
             }
         }
-        guard down else { return .pass }
+        // Untracked repeats belong to a key whose initial down passed through.
+        guard down, !repeating else { return .pass }
         if mouseMode, let action = config.mouseBindings[code] {
             if !moving || action == .slow { rampStart = now }
             held[code] = .mouse(action)
