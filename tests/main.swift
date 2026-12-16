@@ -174,3 +174,23 @@ _ = plain.mode(true)
 precondition(plain.key(14, down:true, trigger:false, now:0.6, repeating:true) == .pass)
 precondition(plain.tick(now:0.7) == nil)
 precondition(plain.key(14, down:false, trigger:true, now:0.8) == .pass)
+
+let plainMode = config(#"{"mouseMode":{"modeKey":"keycode122"},"remap":{"bindings":{}}}"#)
+precondition(plainMode.remapTable.isEmpty && plainMode.modeKeyCode == 122)
+precondition(KeyNames.code("keycode65536") == nil)
+precondition(config(#"{"remap":{"bindings":{"keycode76":"keycode122"}}}"#).remapTable == [76:122])
+let disabled = Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0.rawValue, "") })
+precondition(Config(["mouseMode":disabled]).mouseBindings.isEmpty)
+let normalKey = Input()
+normalKey.configure(plainMode)
+func event(_ code: CGKeyCode, _ down: Bool) -> Bool {
+    let e = CGEvent(keyboardEventSource:nil, virtualKey:code, keyDown:down)!
+    return normalKey.handle(down ? .keyDown : .keyUp, e)
+}
+precondition(!event(122,true))
+precondition(!event(41,true) && !event(41,false))
+precondition(!event(122,false))
+precondition(event(41,true) && event(41,false))
+normalKey.setEnabled(false)
+precondition(event(122,true) && event(122,false))
+print("Ordinary mode key and empty bindings passed")

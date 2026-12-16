@@ -86,7 +86,9 @@ bash scripts/test.sh
 {"remap":{"bindings":{"h":"delete","left_bracket":"escape"}}}
 ```
 
-不正な JSON では既定値に戻ります。未知のマウスキー名はその動作を無効にします。全動作が無効なら既定の割り当てに戻ります。キー名は [Config.swift](src/Config.swift) を参照してください。
+不正な JSON では既定値に戻ります。未知のマウスキー名はその動作を無効にします。全動作を無効にもできます。キー名は [Config.swift](src/Config.swift) を参照してください。名前のないキーも `keycode76`（テンキーの Enter）など macOS の仮想キーコードで指定できます。
+
+`mouseMode.modeKey` には修飾キーのほか、通常キー（例 `keycode122` で F1）も指定できます。モード用に使うキーの通常入力は抑止されます。`remap.bindings` の省略時は既定値を使い、空のオブジェクト `{}` を指定したときはキー変換を行いません。
 
 ## 実行時の動作
 

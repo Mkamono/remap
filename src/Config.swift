@@ -21,7 +21,12 @@ enum KeyNames {
         "option": 58, "left_option": 58, "right_option": 61,
         "control": 59, "left_control": 59, "right_control": 62, "function": 63,
     ]
-    static func code(_ name: String) -> Int64? { table[name.lowercased()] }
+    static func code(_ name: String) -> Int64? {
+        let token = name.lowercased()
+        if let code = table[token] { return code }
+        guard token.hasPrefix("keycode"), let code = UInt16(token.dropFirst("keycode".count)) else { return nil }
+        return Int64(code)
+    }
 }
 
 enum Modifier: String { case control, shift, option, command }
@@ -98,8 +103,7 @@ struct Config: Equatable {
             }
             return result
         }
-        let assigned = actions(mouse)
-        mouseBindings = assigned.isEmpty ? actions([:]) : assigned
+        mouseBindings = actions(mouse)
 
         let remap = root["remap"] as? JSON ?? [:]
         remapModifier = (remap["modifier"] as? String).flatMap { Modifier(rawValue: $0.lowercased()) } ?? Self.trigger
@@ -112,8 +116,10 @@ struct Config: Equatable {
             }
             return result
         }
-        let mapped = table(remap["bindings"] as? JSON ?? [:])
-        remapTable = mapped.isEmpty ? table(Self.bindings) : mapped
+        // Omission uses defaults. An explicit empty table turns key replacement off.
+        let bindings = remap["bindings"] as? JSON
+        let mapped = table(bindings ?? [:])
+        remapTable = mapped.isEmpty && bindings?.isEmpty != true ? table(Self.bindings) : mapped
         capsToControl = (root["capsLock"] as? JSON)?["remapToControl"] as? Bool ?? Self.caps
     }
 

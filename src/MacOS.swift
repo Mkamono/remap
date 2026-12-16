@@ -94,7 +94,7 @@ final class Input {
         63: CGEventFlags.maskSecondaryFn.rawValue, 57: CGEventFlags.maskAlphaShift.rawValue
     ]
 
-    private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
+    func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             reset()
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
@@ -105,13 +105,18 @@ final class Input {
             return true
         }
         let code = event.getIntegerValueField(.keyboardEventKeycode)
-        if type == .flagsChanged {
-            guard enabled, code == engine.config.modeKeyCode, let bit = Self.bits[code] else { return true }
-            setMode(event.flags.rawValue & bit != 0)
-            return false
-        }
         let down = type == .keyDown
         let repeating = down && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+        if enabled && code == engine.config.modeKeyCode {
+            if type == .flagsChanged {
+                guard let bit = Self.bits[code] else { return true }
+                setMode(event.flags.rawValue & bit != 0)
+            } else if !repeating {
+                setMode(down)
+            }
+            return false
+        }
+        if type == .flagsChanged { return true }
         let output = engine.key(code, down: down, trigger: enabled && event.flags.contains(engine.config.remapModifier.mask),
                                 now: now, repeating: repeating)
         switch output {
