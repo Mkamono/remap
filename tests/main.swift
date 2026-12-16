@@ -4,10 +4,21 @@ import Foundation
 func config(_ json: String) -> Config { Config.load(from: Data(json.utf8))! }
 
 precondition(Config.load(from: Data("{".utf8)) == nil)
+for invalid in [
+    #"{"remap":{"bindings":{"a":"escappp"}}}"#,
+    #"{"remap":{"bindings":{"a":"esc","not_a_key":"up"}}}"#,
+    #"{"remap":{"bindings":{"a":"esc","keycode0":"down"}}}"#,
+    #"{"remap":{"bindings":{"a":false}}}"#,
+    #"{"remap":{"modifier":"contrl"}}"#,
+    #"{"mouseMode":{"modeKey":"right_shft"}}"#,
+    #"{"mouseMode":{"fast":"invalid"}}"#
+] {
+    precondition(Config.load(from: Data(invalid.utf8)) == nil)
+}
 let defaults = Config()
 let arrows: [Int64: Int64] = [14: 126, 2: 125, 1: 123, 3: 124, 33: 53, 4: 51]
 for c in [defaults, config(Config.defaultFileContents), config("{}"),
-          config(#"{"remap":{"bindings":{"no":"up"}},"mouse":{"tickHz":0,"slowRampSeconds":-1}}"#)] {
+          config(#"{"mouse":{"tickHz":0,"slowRampSeconds":-1}}"#)] {
     precondition(c.remapTable == arrows && c.modeKeyCode == 60 && c.capsToControl)
     precondition(c.mouseBindings.count == 10 && c.tuning.tickHz == 60)
     precondition(c.tuning.baseSpeed == 1536 && c.tuning.scrollSpeed == 32)
@@ -17,8 +28,8 @@ for c in [defaults, config(Config.defaultFileContents), config("{}"),
 let custom = config(#"""
 {
   "mouse":{"baseSpeed":42,"tickHz":"oops"},
-  "mouseMode":{"modeKey":"Right_Command","moveUp":"Q","fast":"invalid","slow":42},
-  "remap":{"modifier":"OPTION","bindings":{"A":"esc","z":"backspace","s":false}},
+  "mouseMode":{"modeKey":"Right_Command","moveUp":"Q","fast":""},
+  "remap":{"modifier":"OPTION","bindings":{"A":"esc","z":"backspace"}},
   "capsLock":{"remapToControl":false}
 }
 """#)
@@ -181,7 +192,7 @@ precondition(plainMode.remapTable.isEmpty && plainMode.modeKeyCode == 122)
 precondition(KeyNames.code("keycode65536") == nil)
 precondition(config(#"{"remap":{"bindings":{"keycode76":"keycode122"}}}"#).remapTable == [76:122])
 let disabled = Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0.rawValue, "") })
-precondition(Config(["mouseMode":disabled]).mouseBindings.isEmpty)
+precondition(Config(["mouseMode":disabled])?.mouseBindings.isEmpty == true)
 let normalKey = Input()
 normalKey.configure(plainMode)
 func event(_ code: CGKeyCode, _ down: Bool) -> Bool {

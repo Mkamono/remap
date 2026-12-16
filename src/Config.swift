@@ -91,44 +91,44 @@ struct Config: Equatable {
     let remapTable: [Int64: Int64]
     let capsToControl: Bool
 
-    init(_ root: JSON = [:]) {
-        tuning = MouseTuning(root["mouse"] as? JSON ?? [:])
-        let mouse = root["mouseMode"] as? JSON ?? [:]
-        modeKeyCode = (mouse["modeKey"] as? String).flatMap(KeyNames.code) ?? KeyNames.code(Self.mode)!
-        func actions(_ fields: JSON) -> [Int64: Action] {
-            var result = [Int64: Action]()
-            for action in Action.allCases {
-                let name = fields[action.rawValue] as? String ?? action.defaultKey
-                if let key = KeyNames.code(name) { result[key] = action }
-            }
-            return result
-        }
-        mouseBindings = actions(mouse)
+    init() { self = Config([:])! }
 
-        let remap = root["remap"] as? JSON ?? [:]
-        remapModifier = (remap["modifier"] as? String).flatMap { Modifier(rawValue: $0.lowercased()) } ?? Self.trigger
-        func table(_ fields: JSON) -> [Int64: Int64] {
-            var result = [Int64: Int64]()
-            for (name, value) in fields {
-                if let key = KeyNames.code(name), let output = value as? String, let code = KeyNames.code(output) {
-                    result[key] = code
-                }
-            }
-            return result
+    init?(_ root: JSON) {
+        tuning = MouseTuning(root["mouse"] as? JSON ?? [:])
+        guard let mouse = (root["mouseMode"] ?? JSON()) as? JSON,
+              let mode = (mouse["modeKey"] ?? Self.mode) as? String,
+              let modeCode = KeyNames.code(mode) else { return nil }
+        modeKeyCode = modeCode
+        var actions = [Int64: Action]()
+        for action in Action.allCases {
+            guard let name = (mouse[action.rawValue] ?? action.defaultKey) as? String else { return nil }
+            if name.isEmpty { continue }
+            guard let key = KeyNames.code(name) else { return nil }
+            actions[key] = action
         }
-        // Omission uses defaults. An explicit empty table turns key replacement off.
-        let bindings = remap["bindings"] as? JSON
-        let mapped = table(bindings ?? [:])
-        remapTable = mapped.isEmpty && bindings?.isEmpty != true ? table(Self.bindings) : mapped
+        mouseBindings = actions
+
+        guard let remap = (root["remap"] ?? JSON()) as? JSON,
+              let modifier = (remap["modifier"] ?? Self.trigger.rawValue) as? String,
+              let trigger = Modifier(rawValue: modifier.lowercased()),
+              let bindings = (remap["bindings"] ?? Self.bindings) as? [String:String] else { return nil }
+        remapModifier = trigger
+        var table = [Int64:Int64]()
+        for (name, output) in bindings {
+            guard let key = KeyNames.code(name), let code = KeyNames.code(output),
+                  table[key] == nil else { return nil }
+            table[key] = code
+        }
+        remapTable = table
         capsToControl = (root["capsLock"] as? JSON)?["remapToControl"] as? Bool ?? Self.caps
     }
 
     static func load(from data: Data) -> Config? {
-        guard let root = try? JSONSerialization.jsonObject(with: data) as? JSON else {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? JSON, let config = Config(root) else {
             NSLog("[remap] config.json を解析できません")
             return nil
         }
-        return Config(root)
+        return config
     }
 
     static let defaultFileContents: String = {
