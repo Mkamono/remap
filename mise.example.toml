@@ -1,7 +1,7 @@
 [bootstrap.packages."macos-app:remap"]
-version = "0.3.3"
+version = "0.3.4"
 url = "https://github.com/Mkamono/remap/releases/download/v{{version}}/remap-{{version}}-arm64.zip"
-sha256 = "1643cf6aafe974002612149ab7b739d2c35fa87fa4a300a690b3e6bc2344b139"
+sha256 = "6f7002d8a863a9f2cc36a2a8cc326700da5769aa456d0094200a54a9fbf82d58"
 artifact = "remap.app"
 os = "macos/arm64"
 
